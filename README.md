@@ -1,20 +1,35 @@
 # Retry Budget
 
-A small sync Python helper for bounded retry attempts and capped exponential backoff. Retry only declared transient exception types, preserve the final exception, and inject a test sleeper to avoid real delays.
+When a transient timeout is worth another attempt, the surrounding loop should say which errors it retries, how many attempts it permits and how long each backoff may be. This small synchronous helper keeps those decisions explicit and leaves the final exception unchanged.
 
-    python retry.py
-    python -m unittest -v
+```sh
+python retry.py
+# retry after 0.10s
+# retry after 0.20s
+# success
+```
 
-Example:
+Use the Python API for a real operation:
 
-    from retry import RetryPolicy, call_with_retry
-    result = call_with_retry(
-        lambda: "ok",
-        retry_on=(TimeoutError,),
-        policy=RetryPolicy(attempts=3, delay=0.25, max_delay=1),
-    )
-    assert result == "ok"
+```python
+from retry import RetryPolicy, call_with_retry
 
-Use only with idempotent operations or where repeated effects are otherwise safe. This is not a timeout manager: the caller must bound the duration of each attempt separately. It does not add jitter, enforce server retry headers, or provide asynchronous support.
+result = call_with_retry(
+    lambda: "ok",
+    retry_on=(TimeoutError,),
+    policy=RetryPolicy(attempts=3, delay=0.25, max_delay=1),
+)
+assert result == "ok"
+```
 
-Python 3.10+. MIT licensed.
+Attempts include the initial call and are capped at 100. Delay is capped by `max_delay`; subsequent delays use the configured multiplier. Only the explicit nonempty tuple of exception types is caught. For deterministic tests, inject a `sleeper` function instead of actual sleeping. Unsupported policy values and invalid retry exception types raise ValueError.
+
+Use retries only for idempotent operations, or when repeated side effects are otherwise safe. This is not a timeout manager or wall-clock deadline: the caller must bound each attempt. Jitter, asynchronous calls and server retry headers are outside scope.
+
+Python 3.10+, no package installation. The demo returns success once its synthetic operation succeeds; it is not a production retry command.
+
+```sh
+python -m unittest -v
+```
+
+MIT licensed.
